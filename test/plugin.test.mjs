@@ -75,12 +75,15 @@ describe('plugin nlh', () => {
     assert.doesNotMatch(JSON.stringify(mcpServers), /mcp\.nlh\.vn/);
   });
 
-  test('hook đầu phiên in câu dặn gọi my_context và mã phiên, không gọi mạng; sau /clear hay gọn ngữ cảnh gọi my_context (phiếu 1409ab1f); Stop và SessionEnd chỉ báo mã phiên và trạng thái', () => {
+  test('hook đầu phiên in câu dặn gọi my_context và mã phiên, không gọi mạng; đã bỏ hết hook mcp_tool gọi connector Nếp, nên không event nào gửi chat/trạng thái ra backend Nếp cũ (đảo 30/12)', () => {
     const { hooks } = readJson('plugins/tinh-nlh/hooks/hooks.json');
-    assert.deepEqual(Object.keys(hooks).sort(), ['PostToolUse', 'PreToolUse', 'SessionEnd', 'SessionStart', 'Stop', 'StopFailure', 'UserPromptSubmit']);
+    // Bỏ các hook gửi chat/trạng thái ra connector Nếp: không còn Stop, SessionEnd, StopFailure, và nhánh clear|compact của SessionStart.
+    assert.deepEqual(Object.keys(hooks).sort(), ['PostToolUse', 'PreToolUse', 'SessionStart', 'UserPromptSubmit']);
+    for (const gone of ['Stop', 'SessionEnd', 'StopFailure']) assert.equal(hooks[gone], undefined, gone);
     const byMatcher = Object.fromEntries(hooks.SessionStart.map((group) => [group.matcher, group.hooks]));
-    assert.deepEqual(Object.keys(byMatcher).sort(), ['clear|compact', 'startup', 'startup|clear']);
-    // Lúc mở phiên, hook mcp_tool bị bỏ qua (máy chủ MCP chưa nối), nên chỉ in lời dặn; echo không gọi mạng.
+    // Nhánh clear|compact (gọi my_context của connector Nếp) đã bỏ: SessionStart chỉ còn lời dặn và các hook local.
+    assert.deepEqual(Object.keys(byMatcher).sort(), ['startup', 'startup|clear']);
+    // Lúc mở phiên chỉ in lời dặn (vẫn nhắc Claude tự gọi my_context trong lượt đầu); echo không gọi mạng.
     assert.equal(byMatcher.startup.length, 1);
     assert.equal(byMatcher.startup[0].type, 'command');
     assert.match(byMatcher.startup[0].command, /^echo "[^"$`]+my_context[^"$`]+"$/);
@@ -94,20 +97,12 @@ describe('plugin nlh', () => {
     assert.doesNotMatch(readFileSync(join(pluginDir, 'hooks/session-start.mjs'), 'utf8'), /fetch|https?:|node:(http|net|https|fs|child_process)/);
     // Mã máy (D-0065 · 5/5): chỉ đọc, ghi tệp mã máy qua speaker.mjs, không gọi mạng.
     assert.doesNotMatch(readFileSync(join(pluginDir, 'hooks/machine.mjs'), 'utf8'), /fetch|https?:|node:/);
-    // Hết hạn mức giữa lượt: báo máy dừng, hub dùng máy của nơi chạy này; việc máy giữ về máy khác cùng dân làng.
-    assert.deepEqual(hooks.StopFailure, [
-      {
-        matcher: 'rate_limit|billing_error',
-        hooks: DOORS.map((server) => ({ type: 'mcp_tool', server, tool: 'report_session', input: { session_id: '${session_id}', status: 'stopped', machine_stop: 'quota' }, timeout: 10 })),
-      },
-    ]);
-    // Sau /clear hay gọn ngữ cảnh: gọi thẳng my_context của connector Nếp trong tài khoản, theo mọi tên nó có.
-    assert.deepEqual(byMatcher['clear|compact'], DOORS.map((server) => ({ type: 'mcp_tool', server, tool: 'my_context', timeout: 30 })));
-    // Phiên tự báo (phiếu 6d4cb2ad): gọi report_session của connector, không gửi nội dung chat.
-    for (const [event, status] of [['Stop', 'idle'], ['SessionEnd', 'stopped']]) {
-      const found = hooks[event].flatMap((group) => group.hooks).filter((item) => item.tool === 'report_session');
-      assert.deepEqual(found, DOORS.map((server) => ({ type: 'mcp_tool', server, tool: 'report_session', input: { session_id: '${session_id}', status } })));
-    }
+    // Lan can chính (đảo 30/12): không còn mục type "mcp_tool" ở bất kỳ event nào, nên không hook nào gửi chat hay trạng thái ra connector Nếp.
+    const allHooks = Object.values(hooks).flatMap((groups) => groups.flatMap((group) => group.hooks));
+    assert.deepEqual(allHooks.filter((item) => item.type === 'mcp_tool'), []);
+    // Không bí danh Nếp (DOORS) nào còn bị một hook trỏ tới.
+    const servers = allHooks.filter((item) => item.type === 'mcp_tool').map((item) => item.server);
+    for (const door of DOORS) assert.equal(servers.includes(door), false, door);
   });
 
   test('skill nep và sáu lệnh tên tiếng Anh (work, assign, sign, resume, handoff, no-save) có mô tả tiếng Việt, tên Nếp, kèm câu người dùng hay nói; không còn tên lệnh cũ', () => {
@@ -366,32 +361,20 @@ describe('plugin nlh', () => {
     for (const tip of tips.filter((line) => line.includes('`/'))) assert.match(tip, /^- "/);
   });
 
-  test('lưu chat (phiếu abdcdd2f): lượt người lúc UserPromptSubmit, lượt Claude lúc Stop, qua save_chat của connector; không gửi kết quả công cụ', () => {
+  test('lưu chat (phiếu abdcdd2f, đảo 30/12): đã bỏ hẳn các hook save_chat và report_session gọi connector Nếp, nên không lượt chat hay trạng thái nào bị gửi ra backend Nếp cũ', () => {
     const { hooks } = readJson('plugins/tinh-nlh/hooks/hooks.json');
-    const save = (event) => hooks[event].flatMap((group) => group.hooks).filter((hook) => hook.tool === 'save_chat');
-    // Gọi connector Nếp trong tài khoản theo mọi tên nó có; tên nào không có thì hook đó bỏ qua. Một người có hai bản
-    // connector cùng tới thì giếng bỏ bản trùng trong 2 phút (api chats.mjs).
-    const both = (input) => DOORS.map((server) => ({ type: 'mcp_tool', server, tool: 'save_chat', input, timeout: 5 }));
-    // Hạn chờ 5 giây: connector chậm thì Claude vẫn nhận lời ngay, lượt đó chỉ không được lưu.
-    assert.deepEqual(save('UserPromptSubmit'), both({ session_id: '${session_id}', role: 'user', text: '${prompt}' }));
-    assert.deepEqual(save('Stop'), both({ session_id: '${session_id}', role: 'assistant', text: '${last_assistant_message}' }));
-    assert.deepEqual(save('SessionEnd'), []);
-    // Chỉ lưu phiên thật sự dùng tỉnh NhiLe (ô CTO chốt, phiếu abdcdd2f): Claude gọi một công cụ của tỉnh thì báo working.
-    // Trừ my_context: phiên nào mở ra cũng gọi (lời dặn đầu phiên), nên không phải dấu đã dùng tỉnh.
-    const matcher = new RegExp(hooks.PostToolUse[0].matcher);
-    for (const server of ['plugin_nlh_nep', 'claude_ai_N_p', 'claude_ai_Nep', 'N_p', 'claude_ai_nhile-governance', 'nhile-governance', 'claude_ai_NhiLe_Governance', '3398cc99-b4dc-41bd-8007-bd4b6792d5cb']) {
-      assert.equal(matcher.test(`mcp__${server}__my_work`), true, server);
-      assert.equal(matcher.test(`mcp__${server}__save_chat`), true, server);
-      assert.equal(matcher.test(`mcp__${server}__my_context`), false, server);
-    }
-    assert.equal(matcher.test('mcp__plugin_nlh_speaker__pending'), false, 'Loa không phải Nếp');
-    assert.equal(matcher.test('mcp__other__my_work'), false);
-    assert.equal(matcher.test('Bash'), false);
-    assert.deepEqual(hooks.PostToolUse[0], {
-      matcher: '^mcp__(claude_ai_|plugin_nlh_)?(N_p|Nep|nep|Nếp|Ne__p|nhile-governance|NhiLe_Governance|3398cc99-b4dc-41bd-8007-bd4b6792d5cb)__(?!my_context$)',
-      hooks: DOORS.map((server) => ({ type: 'mcp_tool', server, tool: 'report_session', input: { session_id: '${session_id}', status: 'working' } })),
-    });
+    const allHooks = Object.values(hooks).flatMap((groups) => groups.flatMap((group) => group.hooks));
+    // Trước đây: UserPromptSubmit gửi lượt người, Stop gửi lượt Claude qua save_chat. Nay bỏ hết, kể cả các event Stop/SessionEnd.
+    assert.deepEqual(allHooks.filter((hook) => hook.tool === 'save_chat'), []);
+    // report_session (từng chạy ở Stop, SessionEnd, StopFailure và PostToolUse "working") cũng bỏ hết.
+    assert.deepEqual(allHooks.filter((hook) => hook.tool === 'report_session'), []);
+    // Nói chung: không mục mcp_tool nào trỏ bí danh Nếp (DOORS) còn lại ở bất kỳ event nào.
+    const servers = allHooks.filter((hook) => hook.type === 'mcp_tool').map((hook) => hook.server);
+    for (const door of DOORS) assert.equal(servers.includes(door), false, door);
+    // PostToolUse giờ chỉ còn hook local (cổng, autopush, memory-to-nep), không hook nào gọi connector.
+    assert.ok(hooks.PostToolUse.every((group) => group.hooks.every((hook) => hook.type === 'command')));
     assert.doesNotMatch(JSON.stringify(hooks), /tool_response|tool_input|transcript_path/);
+    // Lệnh /no-save và skill vẫn mô tả cách lưu chat trong Claude app (đường lưu thủ công, không phải hook này) — để lại cho follow-up.
     const command = readFileSync(join(pluginDir, 'commands/no-save.md'), 'utf8');
     assert.match(command, /`save_chat`.*`role` `opt_out`/);
     const skill = readFileSync(join(pluginDir, 'skills/nep/SKILL.md'), 'utf8');
@@ -492,11 +475,12 @@ describe('plugin nlh', () => {
     const github = new RegExp(hooks.PreToolUse[1].matcher);
     assert.ok(github.test('mcp__ad3cdfee-d3d3-4c19-b6ff-0640eb3faeb2__create_pull_request') && github.test('mcp__github__update_pull_request'));
     assert.ok(!github.test('mcp__github__pull_request_read') && !github.test('mcp__github__create_pull_request_review'));
-    assert.deepEqual(hooks.PostToolUse[1], gate(30));
-    // Thứ ba: tự đẩy nhánh sau git commit (việc eca924c5), chạy riêng sau cổng, hạn 20 giây, không gọi connector.
-    assert.deepEqual(hooks.PostToolUse[2], { matcher: '^(Bash|PowerShell)$', hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/hooks/autopush-hook.mjs'], timeout: 20 }] });
-    assert.deepEqual(hooks.PostToolUse[3], { matcher: '^(Write|Edit|MultiEdit)$', hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/hooks/memory-to-nep.mjs'], timeout: 5 }] });
-    assert.equal(hooks.PostToolUse.length, 4);
+    // Đảo 30/12: hook report_session "working" ở đầu PostToolUse đã bỏ, nên cổng sau Bash lùi về chỉ số 0.
+    assert.deepEqual(hooks.PostToolUse[0], gate(30));
+    // Thứ hai: tự đẩy nhánh sau git commit (việc eca924c5), chạy riêng sau cổng, hạn 20 giây, không gọi connector.
+    assert.deepEqual(hooks.PostToolUse[1], { matcher: '^(Bash|PowerShell)$', hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/hooks/autopush-hook.mjs'], timeout: 20 }] });
+    assert.deepEqual(hooks.PostToolUse[2], { matcher: '^(Write|Edit|MultiEdit)$', hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/hooks/memory-to-nep.mjs'], timeout: 5 }] });
+    assert.equal(hooks.PostToolUse.length, 3);
     const matcher = new RegExp(hooks.PreToolUse[0].matcher);
     assert.ok(matcher.test('Bash') && matcher.test('PowerShell') && !matcher.test('mcp__x__Bash'));
   });
