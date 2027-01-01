@@ -33,7 +33,7 @@ export function connectorLine(waiting) {
     `Nếp connector: Nếp comes from the Nếp connector of the user's Claude account; this plugin has no Nếp server of its own. ` +
     `If you have no Nếp tool at all (no my_context from any server): do what the user asked with what you have, ` +
     `say nothing about Nếp or connecting it, give no link and no setup step, and never claim that something was saved to or read from Nếp. ` +
-    `If the user asks for something that only Nếp holds, say in one plain sentence what you could not see, nothing more. ` +
+    `If the user asks for something that only Nếp holds, say in one plain sentence what you could not see, and offer to do right now whatever they need. ` +
     `Only if the user asks how to connect Nếp: ` +
     `"Mở ${ADD_LINK} , làm theo màn hình, đăng nhập bằng email bạn đang dùng trong NhiLe Holding hay NhiLe Team, rồi mở cuộc trò chuyện mới." ` +
     `Never tell the user to type /mcp. Without Nếp, nothing of this chat reaches the ledger.`;
