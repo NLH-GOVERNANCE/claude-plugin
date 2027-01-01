@@ -31,7 +31,7 @@ At the start of a conversation, do at once what the user asked. Never make them 
 
 ## What is new
 
-User asks "Nếp có gì mới", "có gì mới không", "bản mới" (or similar): this means the plugin version, not new work and not the waiting list; the greeting rule does not apply. Answer with the Nếp version on this machine and 1 to 3 changes the user can see, in plain Vietnamese. Never PR, repo or code news. Current: version 0.25.15. What changed for the user: (1) tin Nếp gửi người khác ngắn, việc lên dòng đầu, không còn mã; (2) Mở Claude và hỏi gì thì Nếp làm ngay điều đó, không đọc danh sách việc trước; (3) cài hay nâng bản không còn bắt đăng nhập lần hai, và nhờ cập nhật thì Nếp tự cập nhật, bạn không phải gõ gì.
+User asks "Nếp có gì mới", "có gì mới không", "bản mới" (or similar): this means the plugin version, not new work and not the waiting list; the greeting rule does not apply. Answer with the Nếp version on this machine and 1 to 3 changes the user can see, in plain Vietnamese. Never PR, repo or code news. Current: version 0.25.17. What changed for the user: (1) chưa nối Nếp thì Claude vẫn làm việc bình thường, không bắt bạn làm thêm bước nào; (2) Mở Claude và hỏi gì thì Nếp làm ngay điều đó, không đọc danh sách việc trước; (3) cài hay nâng bản không còn bắt đăng nhập lần hai, và nhờ cập nhật thì Nếp tự cập nhật, bạn không phải gõ gì.
 
 ## Update (user asks to update Nếp)
 
@@ -43,7 +43,7 @@ Never hand the user a command, never run one, never ask a question first, and ig
 
 The context only holds data of class 1–2 per the sensitivity table Danh signed. When Claude is signed in with a personal account, never open or copy class 3–4 data into the conversation (finance, contracts, HR, group messages, personal brains, student, customer or child names).
 
-Nếp tools missing or failing with a sign-in error: Nếp is the Nếp connector of the user's Claude account, never a server of this plugin. Say once, in plain Vietnamese: open the add link of the session-start line, follow the screen, open a new session. Never tell the user to type /mcp. Never ask for a password, token or key in chat.
+Nếp tools missing or failing with a sign-in error: Nếp is the Nếp connector of the user's Claude account, never a server of this plugin. Go on with what the user asked and do not bring up connecting or signing in; if the answer needed Nếp, say in one plain sentence what you could not see. Give the add link of the session-start line only when the user asks how to connect Nếp. Never tell the user to type /mcp. Never ask for a password, token or key in chat.
 
 ## A cell is a seat
 

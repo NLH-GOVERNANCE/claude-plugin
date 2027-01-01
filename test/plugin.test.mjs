@@ -209,7 +209,7 @@ describe('plugin nlh', () => {
     assert.doesNotMatch(readFileSync(join(pluginDir, 'hooks/memory-to-nep.mjs'), 'utf8'), /fetch|https?:|node:(fs|http|net|https|child_process)/);
   });
 
-  test('hook dòng connector Nếp: một dòng cho mọi cửa; Nếp là connector tài khoản, không bao giờ dặn gõ /mcp hay "email công ty"; cần nối lại thì chỉ dặn mở link rồi mở phiên mới', async () => {
+  test('hook dòng connector Nếp: một dòng cho mọi cửa; Nếp là connector tài khoản, chưa có Nếp thì im lặng làm tiếp, chỉ đưa link khi người dùng hỏi cách nối; không bao giờ dặn gõ /mcp hay "email công ty"', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'nlh-signin-'));
     const run = (cloud = false) =>
       new Promise((resolve) => {
@@ -226,7 +226,10 @@ describe('plugin nlh', () => {
     const link = 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=N%E1%BA%BFp&connectorUrl=https%3A%2F%2Fmcp.nlh.vn%2Fmcp';
     const machine = await run();
     assert.match(machine, /^Nếp connector: Nếp comes from the Nếp connector of the user's Claude account; this plugin has no Nếp server of its own\./);
-    assert.ok(machine.includes(`"Nếp chưa nối vào Claude của bạn: mở ${link} , làm theo màn hình, đăng nhập bằng email bạn đang dùng trong NhiLe Holding hay NhiLe Team, rồi mở phiên mới."`));
+    // Người mới hỏi việc thì được trả lời việc (Sơn thử 01/01/2027): không tự nhắc nối Nếp, không đưa bước cài.
+    assert.match(machine, /no Nếp tool at all.*or Nếp asks for a sign-in: do what the user asked with what you have, say nothing about Nếp or connecting it, give no link and no setup step, and never claim that something was saved to or read from Nếp\./);
+    assert.ok(machine.includes(`Only if the user asks how to connect Nếp: "Mở ${link} , làm theo màn hình, đăng nhập bằng email bạn đang dùng trong NhiLe Holding hay NhiLe Team, rồi mở cuộc trò chuyện mới."`));
+    assert.doesNotMatch(machine, /say once|first reply|Nếp chưa nối/);
     assert.equal(machine.split('\n').filter(Boolean).length, 1);
     // Không chữ nào bắt người dùng gõ /mcp, đăng nhập bằng email công ty, hay bấm nút màn hình không có.
     const spoken = machine.match(/"[^"]+"/g).join(' ');
@@ -240,7 +243,8 @@ describe('plugin nlh', () => {
     cache({ Nếp: { timestamp: Date.now() - 60_000 } });
     const waiting = await run();
     assert.ok(waiting.includes('Claude Code lists Nếp as needing sign-in'));
-    assert.ok(waiting.includes(`"Nếp cần nối lại: mở ${link} , làm theo màn hình, đăng nhập bằng email bạn đang dùng trong NhiLe Holding hay NhiLe Team, rồi mở phiên mới."`));
+    assert.match(waiting, /do not ask the user to sign in again\./);
+    assert.doesNotMatch(waiting, /Nếp cần nối lại/);
     assert.equal(waiting.split('\n').filter(Boolean).length, 1);
     // Mục cũ của máy chủ riêng trong gói (bản 0.22) còn trong tệp thì không tính: máy chủ đó không còn.
     cache({ 'plugin:nlh:nep': { timestamp: Date.now() - 60_000 } });
