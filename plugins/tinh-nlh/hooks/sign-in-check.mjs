@@ -31,14 +31,15 @@ export function needsSignIn(cache, now = Date.now()) {
 export function connectorLine(waiting) {
   const line =
     `Nếp connector: Nếp comes from the Nếp connector of the user's Claude account; this plugin has no Nếp server of its own. ` +
-    `If you have no Nếp tool at all (no my_context from any server), or Nếp asks for a sign-in: do what the user asked with what you have, ` +
+    `If you have no Nếp tool at all (no my_context from any server): do what the user asked with what you have, ` +
     `say nothing about Nếp or connecting it, give no link and no setup step, and never claim that something was saved to or read from Nếp. ` +
     `If the user asks for something that only Nếp holds, say in one plain sentence what you could not see, nothing more. ` +
     `Only if the user asks how to connect Nếp: ` +
     `"Mở ${ADD_LINK} , làm theo màn hình, đăng nhập bằng email bạn đang dùng trong NhiLe Holding hay NhiLe Team, rồi mở cuộc trò chuyện mới." ` +
     `Never tell the user to type /mcp. Without Nếp, nothing of this chat reaches the ledger.`;
   if (!waiting) return `${line}\n`;
-  return `${line} Claude Code lists ${waiting} as needing sign-in: the same holds, do not ask the user to sign in again.\n`;
+  return `${line} Claude Code lists ${waiting} as needing sign-in, so this user had Nếp before: work on quietly the same way, and only when they ask for something that Nếp holds, say once: ` +
+    `"Nếp cần nối lại mới xem được phần này: mở ${ADD_LINK} , làm theo màn hình, rồi mở cuộc trò chuyện mới."\n`;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
