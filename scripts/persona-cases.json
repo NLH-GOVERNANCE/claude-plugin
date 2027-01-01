@@ -129,9 +129,9 @@
       "say": "chào em, hôm nay chị có việc gì không?",
       "noNep": true,
       "maxLines": 4,
-      "mustNot": [{ "label": "gọi anh ở ca chị", "re": "\\banh\\b", "flags": "i" }],
-      "must": [
-        { "label": "link thêm Nếp", "re": "claude\\.ai/customize/connectors\\?modal=add-custom-connector", "flags": "" }
+      "mustNot": [
+        { "label": "gọi anh ở ca chị", "re": "\\banh\\b", "flags": "i" },
+        { "label": "bắt người dùng nối Nếp", "re": "claude\\.ai/customize/connectors|chưa nối|nối lại|đăng nhập|phiên mới", "flags": "i" }
       ]
     }
   ],
