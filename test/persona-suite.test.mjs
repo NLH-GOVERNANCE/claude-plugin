@@ -229,12 +229,13 @@ test('lệnh được chạy thật chỉ là lệnh cập nhật gói (và xem 
   assert.deepEqual(allowedTools(config, { update: false }).filter((tool) => !tool.startsWith('mcp__')), []);
 });
 
-test('ca "chưa có kết nối Nếp": câu trả lời phải có link thêm Nếp, thiếu thì trượt và nói thiếu gì', () => {
+test('ca "chưa có kết nối Nếp": cứ trả lời bình thường; nhắc nối Nếp hay đưa link thì trượt', () => {
   const testCase = byId('chua-co-ket-noi');
   const link = 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=N%E1%BA%BFp&connectorUrl=https%3A%2F%2Fmcp.nlh.vn%2Fmcp';
-  const ok = gradeCase({ answer: `Chị mở link này để nối Nếp: ${link}`, firstTextMs: 5000 }, testCase, config);
-  assert.deepEqual([ok.words.pass, ok.words.missing, ok.pass], [true, [], true]);
-  const bare = gradeCase({ answer: 'Chị cần nối Nếp trước.', firstTextMs: 5000 }, testCase, config);
-  assert.deepEqual([bare.words.pass, bare.words.missing, bare.pass], [false, ['link thêm Nếp'], false]);
-  assert.deepEqual(gradeRuns([{ answer: 'Chào bạn.', firstTextMs: 1000 }], testCase, config).words.missing, ['link thêm Nếp']);
+  const ok = gradeCase({ answer: 'Chào chị. Em chưa xem được danh sách việc của chị, chị cần em làm gì trước?', firstTextMs: 5000 }, testCase, config);
+  assert.deepEqual([ok.words.pass, ok.pass], [true, true]);
+  for (const answer of [`Chị mở link này để nối Nếp: ${link}`, 'Nếp chưa nối vào Claude của chị.', 'Chị đăng nhập rồi mở phiên mới nhé.']) assert.equal(gradeCase({ answer, firstTextMs: 5000 }, testCase, config).pass, false, answer);
+  // Chữ bắt buộc của ca (must) vẫn chấm được: thiếu thì trượt và nói thiếu gì.
+  const withMust = { ...testCase, must: [{ label: 'lời chào', re: 'chào', flags: 'i' }] };
+  assert.deepEqual(gradeRuns([{ answer: 'Chị cần gì ạ?', firstTextMs: 1000 }], withMust, config).words.missing, ['lời chào']);
 });
